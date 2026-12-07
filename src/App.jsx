@@ -1,21 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useNavigate, useParams } from "react-router-dom";
 import {
+  Activity,
+  ArrowRight,
   Bell,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock3,
   CircleGauge,
   Cloud,
+  Droplets,
   History,
+  Leaf,
   LayoutDashboard,
   LogOut,
   Menu,
+  Moon,
   Package,
   Radio,
+  ShieldCheck,
   Settings,
+  Sun,
   Thermometer,
+  UserRound,
   Wifi,
   X
 } from "lucide-react";
@@ -50,7 +59,7 @@ const pagesBySlug = {
   batches: "Storage batches",
   notifications: "Notifications",
   settings: "Settings",
-  profile: "Settings"
+  profile: "Profile"
 };
 const slugsByPage = {
   Dashboard: "dashboard",
@@ -60,7 +69,8 @@ const slugsByPage = {
   Devices: "devices",
   "Storage batches": "batches",
   Notifications: "notifications",
-  Settings: "settings"
+  Settings: "settings",
+  Profile: "profile"
 };
 const normalizeReading = (reading) => ({
   ...reading,
@@ -68,39 +78,205 @@ const normalizeReading = (reading) => ({
   relative_humidity_percent: reading.relative_humidity_percent === null ? null : Number(reading.relative_humidity_percent),
   wifi_rssi_dbm: reading.wifi_rssi_dbm === null ? null : Number(reading.wifi_rssi_dbm)
 });
-function Login() {
+function Login({ resetPassword = false, session = null, initialError = "" }) {
+  const navigate = useNavigate();
+  const [view, setView] = useState("sign-in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetComplete, setResetComplete] = useState(false);
+
+  useEffect(() => {
+    if (initialError) setError(initialError);
+  }, [initialError]);
+
+  useEffect(() => {
+    if (!resetPassword) setView("sign-in");
+  }, [resetPassword]);
+
+  const clearFeedback = () => {
+    setError("");
+    setNotice("");
+  };
+
   const submit = async (event) => {
     event.preventDefault();
-    if (!supabase) return;
-    setError("");
+    clearFeedback();
+    if (!supabase) {
+      setError("Authentication is unavailable. Check the Supabase configuration and try again.");
+      return;
+    }
+    if ((view === "sign-up" || resetPassword) && password !== confirmPassword) {
+      setError("The passwords do not match.");
+      return;
+    }
     setBusy(true);
-    const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
-    if (authError) setError(authError.message);
-    setBusy(false);
+    try {
+      if (resetPassword) {
+        const { error: authError } = await supabase.auth.updateUser({ password });
+        if (authError) setError(authError.message);
+        else {
+          setPassword("");
+          setConfirmPassword("");
+          setResetComplete(true);
+          setNotice("Your password has been updated.");
+        }
+      } else if (view === "sign-up") {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback` }
+        });
+        if (authError) setError(authError.message);
+        else if (!data.session) setNotice("Check your inbox for a confirmation link to finish creating your account.");
+      } else if (view === "forgot") {
+        const { error: authError } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}/reset-password`
+        });
+        if (authError) setError(authError.message);
+        else setNotice("If an account exists for that email, a password reset link is on its way.");
+      } else {
+        const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+        if (authError) setError(authError.message);
+      }
+    } catch (authError) {
+      setError(authError instanceof Error ? authError.message : String(authError));
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const signInWithGoogle = async () => {
+    clearFeedback();
+    if (!supabase) {
+      setError("Authentication is unavailable. Check the Supabase configuration and try again.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback` }
+      });
+      if (authError) setError(authError.message);
+      else if (!data.url) setError("Google sign-in could not be started. Confirm that the Google provider is enabled in Supabase.");
+    } catch (authError) {
+      setError(authError instanceof Error ? authError.message : String(authError));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const mode = resetPassword ? "reset" : view;
+  const titles = {
+    "sign-in": ["Welcome back", "Monitor storage conditions in real time."],
+    "sign-up": ["Create your account", "Get started with SmartHarvest 360."],
+    forgot: ["Reset your password", "We’ll email you a secure password reset link."],
+    reset: ["Choose a new password", "Create a new password for your account."]
+  };
+  const [title, description] = titles[mode];
+
+  if (resetPassword && !session) {
+    return <main className="login-page">
+      <section className="login-card">
+        <Brand large />
+        <h1>Reset link unavailable</h1>
+        <p>This password reset link is invalid or has expired. Request a new link to continue.</p>
+        {initialError && <div className="form-error" role="alert">{initialError}</div>}
+        <button className="primary-button" onClick={() => navigate("/login")}>Back to sign in</button>
+      </section>
+    </main>;
+  }
+
+  if (resetComplete) {
+    return <main className="login-page">
+      <section className="login-card">
+        <Brand large />
+        <h1>Password updated</h1>
+        <p className="form-success" role="status">{notice}</p>
+        <button className="primary-button" onClick={() => navigate("/dashboard", { replace: true })}>Continue to dashboard</button>
+      </section>
+    </main>;
+  }
+
   return <main className="login-page">
     <section className="login-card">
       <Brand large />
-      <h1>Welcome back</h1>
-      <p>Monitor storage conditions in real time.</p>
+      <h1>{title}</h1>
+      <p>{description}</p>
+      {!resetPassword && view === "sign-in" && <>
+        <button className="google-button" type="button" onClick={signInWithGoogle} disabled={busy}>
+          <span className="google-mark" aria-hidden="true">G</span>
+          Continue with Google
+        </button>
+        <div className="auth-divider"><span>or continue with email</span></div>
+      </>}
       <form onSubmit={submit}>
-        <label>Email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-        <label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+        {mode !== "reset" && <label>Email<input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>}
+        {mode !== "forgot" && <label>Password<input type="password" autoComplete={mode === "reset" ? "new-password" : mode === "sign-up" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>}
+        {(mode === "sign-up" || mode === "reset") && <label>Confirm password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>}
         {error && <div className="form-error" role="alert">{error}</div>}
-        <button className="primary-button" disabled={busy}>{busy ? "Signing in\u2026" : "Sign in"}</button>
+        {notice && <div className="form-success" role="status">{notice}</div>}
+        <button className="primary-button" disabled={busy}>
+          {busy ? "Please wait…" : mode === "sign-up" ? "Create account" : mode === "forgot" ? "Send reset link" : mode === "reset" ? "Update password" : "Sign in"}
+        </button>
       </form>
+      {!resetPassword && <div className="auth-links">
+        {view === "sign-in" && <>
+          <button type="button" className="auth-link" onClick={() => { clearFeedback(); setView("forgot"); }}>Forgot password?</button>
+          <span>New to SmartHarvest? <button type="button" className="auth-link" onClick={() => { clearFeedback(); setView("sign-up"); }}>Create an account</button></span>
+        </>}
+        {view !== "sign-in" && <button type="button" className="auth-link" onClick={() => { clearFeedback(); setView("sign-in"); }}>Back to sign in</button>}
+      </div>}
+      {resetPassword && notice && <button type="button" className="auth-link reset-back-link" onClick={() => navigate("/dashboard", { replace: true })}>Continue to dashboard</button>}
+    </section>
+  </main>;
+}
+
+function AuthCallback({ session, ready, error }) {
+  const navigate = useNavigate();
+  const [callbackError, setCallbackError] = useState("");
+
+  useEffect(() => {
+    if (!ready) return;
+    if (session) {
+      navigate("/dashboard", { replace: true });
+      return;
+    }
+    const params = new URLSearchParams(window.location.search);
+    setCallbackError(params.get("error_description") || error || "We couldn’t complete sign-in. Please try again.");
+  }, [error, navigate, ready, session]);
+
+  return <main className="login-page">
+    <section className="login-card">
+      <Brand large />
+      {!ready ? <>
+        <h1>Completing sign-in</h1>
+        <p>Verifying your SmartHarvest 360 session…</p>
+        <div className="auth-loading" role="status"><span />Please wait</div>
+      </> : <>
+        <h1>Sign-in incomplete</h1>
+        <p className="form-error" role="alert">{callbackError}</p>
+        <button className="primary-button" onClick={() => navigate("/login", { replace: true })}>Back to sign in</button>
+      </>}
     </section>
   </main>;
 }
 function Brand({ large = false }) {
   return <div className={`brand ${large ? "logo-large" : ""}`}>
-    <span className="brand-mark"><CircleGauge size={21} /></span>
-    <div><strong>SmartHarvest</strong><small>360</small></div>
+    <span className="brand-mark"><img src="/favicon.svg" alt="" /></span>
+    <div><strong>SmartHarvest</strong><small>360 · STORAGE INTELLIGENCE</small></div>
   </div>;
+}
+function PageHeading({ eyebrow, title, description, actions }) {
+  return <section className="page-heading">
+    <div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1>
+      {description && <p>{description}</p>}</div>
+    {actions}
+  </section>;
 }
 function Gauge({ type, value, updatedAt }) {
   const min = type === "temperature" ? -10 : 0;
@@ -144,7 +320,7 @@ function MetricCard({ label, value, unit, icon }) {
     <strong>{value === null ? "\u2014" : value}{unit && value !== null && <small>{unit}</small>}</strong>
   </article>;
 }
-function EnvironmentChart({ readings, range, title = "Sensor history" }) {
+function EnvironmentChart({ readings, range, title = "Sensor history", loading = false }) {
   const width = 900, height = 250, pad = 36;
   const temperatures = readings.map((reading) => reading.air_temperature_c).filter((value) => value !== null);
   const lowTemp = temperatures.length ? Math.floor(Math.min(...temperatures) - 2) : -10;
@@ -159,7 +335,7 @@ function EnvironmentChart({ readings, range, title = "Sensor history" }) {
   return <article className="chart-card">
     <header><div><span className="eyebrow">Environmental monitoring</span><h3>{title}</h3></div>
       {range === "Live" && <span className="live-pill">LIVE</span>}</header>
-    {readings.length ? <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-label="Temperature and humidity chart">
+    {readings.length ? <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img" aria-label="Air temperature and relative humidity chart">
       {[0, 1, 2, 3, 4].map((index) => <line
     key={index}
     x1={pad}
@@ -183,7 +359,9 @@ function EnvironmentChart({ readings, range, title = "Sensor history" }) {
           </circle>}
         </g>;
   })}
-    </svg> : <div className="empty-chart">No sensor readings available in this time range.</div>}
+    </svg> : loading ? <div className="empty-chart chart-skeleton" role="status" aria-label="Loading sensor chart">
+      <span /><span /><span /><span /><span /><span /><span />
+    </div> : <div className="empty-chart">No sensor readings available in this time range.</div>}
     <footer><span><i className="temp-dot" />Temperature · °C (left scale)</span>
       <span><i className="humidity-dot" />Humidity · % (right scale)</span><small>{range}</small></footer>
   </article>;
@@ -238,7 +416,26 @@ function AggregateTrendChart({ title, points }) {
       <span><i className="humidity-dot" />Average humidity · % (right scale)</span></footer>
   </article>;
 }
-function AppDashboard({ session }) {
+function getMonitoringAlerts({ stale, latest, realtimeState, staleMinutes }) {
+  const alerts = [];
+  if (stale) alerts.push({
+    title: latest ? "No recent sensor readings received" : "No sensor readings available yet",
+    message: latest ? `Most recent measurement: ${formatKigaliTime(latest.measured_at)}. Stale after ${staleMinutes} minutes.` : "Waiting for the first device measurement.",
+    icon: <Radio size={18} />
+  });
+  if (latest && latest.sensor_status !== "OK") alerts.push({
+    title: "Sensor status needs attention",
+    message: `Latest sensor status: ${latest.sensor_status}.`,
+    icon: <Thermometer size={18} />
+  });
+  if (realtimeState !== "SUBSCRIBED") alerts.push({
+    title: "Live connection needs attention",
+    message: `Realtime status: ${realtimeState}.`,
+    icon: <Cloud size={18} />
+  });
+  return alerts;
+}
+function AppDashboard({ session, theme, onToggleTheme }) {
   const { page: pageSlug } = useParams();
   const navigate = useNavigate();
   const page = pagesBySlug[pageSlug] ?? "Dashboard";
@@ -262,6 +459,7 @@ function AppDashboard({ session }) {
   const [hourlyRows, setHourlyRows] = useState([]);
   const [latest, setLatest] = useState(null);
   const [chartReadings, setChartReadings] = useState([]);
+  const [liveLoading, setLiveLoading] = useState(false);
   const [selectedHour, setSelectedHour] = useState(null);
   const [hourReadings, setHourReadings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -313,21 +511,27 @@ function AppDashboard({ session }) {
     if (!supabase || !filter.facilityId) {
       setLatest(null);
       setChartReadings([]);
+      setLiveLoading(false);
       return;
     }
+    setLiveLoading(true);
     const now2 = /* @__PURE__ */ new Date();
     const selectedFrom = dateFrom ? kigaliDateTimeToDate(dateFrom).toISOString() : void 0;
     const selectedTo = dateTo ? kigaliDateTimeToDate(addDaysToKey(dateTo, 1)).toISOString() : void 0;
     const chartEnd = selectedTo ? Date.parse(selectedTo) : now2.getTime();
     const chartFrom = selectedFrom ?? new Date(chartEnd - rangeMilliseconds[chartRange]).toISOString();
     const chartTo = selectedTo ?? void 0;
-    const [latestRows, plotRows] = await Promise.all([
-      readRaw(selectedFrom, selectedTo, true, 1),
-      readRaw(chartFrom, chartTo, true, 1200)
-    ]);
-    if (requestId !== liveRequest.current) return;
-    setLatest(latestRows[0] ?? null);
-    setChartReadings(plotRows.reverse());
+    try {
+      const [latestRows, plotRows] = await Promise.all([
+        readRaw(selectedFrom, selectedTo, true, 1),
+        readRaw(chartFrom, chartTo, true, 1200)
+      ]);
+      if (requestId !== liveRequest.current) return;
+      setLatest(latestRows[0] ?? null);
+      setChartReadings(plotRows.reverse());
+    } finally {
+      if (requestId === liveRequest.current) setLiveLoading(false);
+    }
   }, [chartRange, dateFrom, dateTo, filter.facilityId, readRaw]);
   const loadMonth = useCallback(async () => {
     const requestId = ++monthRequest.current;
@@ -484,7 +688,23 @@ function AppDashboard({ session }) {
       const measuredAt = Date.parse(reading.measured_at);
       if (dateFrom && measuredAt < kigaliDateTimeToDate(dateFrom).getTime()) return;
       if (dateTo && measuredAt >= kigaliDateTimeToDate(addDaysToKey(dateTo, 1)).getTime()) return;
-      setChartReadings((current) => current.some((item) => item.id === reading.id) ? current : [...current, reading].sort((a, b) => Date.parse(a.measured_at) - Date.parse(b.measured_at)).slice(-1200));
+      const chartEnd = dateTo
+        ? kigaliDateTimeToDate(addDaysToKey(dateTo, 1)).getTime()
+        : Date.now();
+      const chartFrom = dateFrom
+        ? kigaliDateTimeToDate(dateFrom).getTime()
+        : chartEnd - rangeMilliseconds[chartRange];
+      if (measuredAt >= chartFrom && measuredAt < chartEnd) {
+        setChartReadings((current) => {
+          const inRange = current.filter((item) => {
+            const timestamp = Date.parse(item.measured_at);
+            return timestamp >= chartFrom && timestamp < chartEnd;
+          });
+          return inRange.some((item) => item.id === reading.id)
+            ? inRange
+            : [...inRange, reading].sort((a, b) => Date.parse(a.measured_at) - Date.parse(b.measured_at)).slice(-1200);
+        });
+      }
       setLatest((current) => !current || Date.parse(reading.measured_at) >= Date.parse(current.measured_at) ? reading : current);
       scheduleRefresh();
     }).on("postgres_changes", {
@@ -510,7 +730,7 @@ function AppDashboard({ session }) {
         refreshTimer.current = void 0;
       }
     };
-  }, [facilityId, deviceId, batchId, dateFrom, dateTo, scheduleRefresh]);
+  }, [facilityId, deviceId, batchId, dateFrom, dateTo, chartRange, scheduleRefresh]);
   useEffect(() => {
     if (selectedHour === null || !supabase || !filter.facilityId || dateFrom && selectedDate < dateFrom || dateTo && selectedDate > dateTo) {
       setHourReadings([]);
@@ -565,6 +785,7 @@ function AppDashboard({ session }) {
   const isStale = !latest || clock - Date.parse(latest.measured_at) > staleMinutes * 6e4;
   const deviceStatus = matchingDevice?.device_status ?? "OFFLINE";
   const cloudStatus = realtimeState === "SUBSCRIBED" ? "ONLINE" : realtimeState === "CHANNEL_ERROR" || realtimeState === "TIMED_OUT" ? "ERROR" : "OFFLINE";
+  const alerts = getMonitoringAlerts({ stale: isStale, latest, realtimeState, staleMinutes });
   const nav = [
     ["Dashboard", LayoutDashboard],
     ["Live monitoring", Radio],
@@ -573,7 +794,8 @@ function AppDashboard({ session }) {
     ["Devices", Wifi],
     ["Storage batches", Package],
     ["Notifications", Bell],
-    ["Settings", Settings]
+    ["Settings", Settings],
+    ["Profile", UserRound]
   ];
   const goTo = (name) => {
     navigate(`/${slugsByPage[name] ?? "dashboard"}`);
@@ -591,15 +813,17 @@ function AppDashboard({ session }) {
     <aside className={`sidebar ${menuOpen ? "open" : ""}`}>
       <Brand />
       <button className="close-menu" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={18} /></button>
-      <nav>{nav.map(([label, Icon]) => <button key={label} className={page === label ? "active" : ""} onClick={() => goTo(label)}><Icon size={18} /><span>{label}</span></button>)}</nav>
+      <div className="sidebar-caption">WORKSPACE</div>
+      <nav aria-label="Main navigation">{nav.map(([label, Icon]) => <button key={label} className={page === label ? "active" : ""} aria-current={page === label ? "page" : void 0} onClick={() => goTo(label)}><Icon size={18} /><span>{label}</span></button>)}</nav>
+      <div className="sidebar-footer-note"><span className="sidebar-footer-leaf"><Leaf size={14} /></span>Built for storage teams</div>
       <button className="signout" onClick={() => void supabase?.auth.signOut()}><LogOut size={17} />Sign out</button>
     </aside>
     {menuOpen && <button className="menu-backdrop" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
     <main className="main">
       <header className="topbar">
-        <button className="mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Menu size={20} /></button>
+        <button className="mobile-menu" onClick={() => setMenuOpen(true)} aria-label="Open navigation" aria-expanded={menuOpen}><Menu size={20} /></button>
         <div className="facility-picker"><span>Facility</span>
-          <select value={facilityId} onChange={(event) => {
+          <select aria-label="Select facility" value={facilityId} onChange={(event) => {
     setFacilityId(event.target.value);
     setDeviceId("");
     setBatchId("");
@@ -609,8 +833,11 @@ function AppDashboard({ session }) {
           </select>
         </div>
         <div className="top-actions">
-          <button className="notification-button" aria-label="Notifications" onClick={() => goTo("Notifications")}><Bell size={18} /><i /></button>
-          <button className="profile" onClick={() => goTo("Settings")}>
+          <button className="theme-toggle" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
+            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <button className="notification-button" aria-label={`Notifications${alerts.length ? `, ${alerts.length} active` : ""}`} onClick={() => goTo("Notifications")}><Bell size={18} />{alerts.length > 0 && <i aria-hidden="true" />}</button>
+          <button className="profile" onClick={() => goTo("Profile")} aria-label="Open profile">
             <span>{session.user.email?.slice(0, 2).toUpperCase() ?? "SH"}</span>
             <div><strong>{session.user.email ?? "Account"}</strong><small>Authenticated member</small></div>
             <ChevronDown size={14} />
@@ -674,17 +901,58 @@ function AppDashboard({ session }) {
             <span>Average humidity {currentHourSummary.averageHumidity?.toFixed(1) ?? "\u2014"}%</span>
             <span>{currentHourSummary.readingCount} readings</span>
           </section>}
-          <EnvironmentChart readings={chartReadings} range={chartRange} />
+          <EnvironmentChart readings={chartReadings} range={chartRange} loading={liveLoading} />
+          {page === "Dashboard" && <>
+            <section className="dashboard-insights">
+              <article className="panel-card condition-overview">
+                <header className="panel-heading">
+                  <div className="panel-title"><span className="insight-icon"><Leaf size={18} /></span><div><span className="eyebrow">Storage condition overview</span><h2>Air environment</h2></div></div>
+                  <span className={`condition-pill ${isStale ? "is-stale" : "is-current"}`}>{latest ? isStale ? "Stale" : "Current" : "Awaiting data"}</span>
+                </header>
+                {latest ? <div className="condition-values">
+                  <div><span><Thermometer size={15} />Air temperature</span><strong>{latest.air_temperature_c?.toFixed(1) ?? "—"}<small>°C</small></strong></div>
+                  <div><span><Droplets size={15} />Relative humidity</span><strong>{latest.relative_humidity_percent?.toFixed(1) ?? "—"}<small>%</small></strong></div>
+                </div> : <div className="insight-empty"><Activity size={18} /><span>No sensor readings are available yet.</span></div>}
+                <p className="insight-note"><ShieldCheck size={15} />The connected DHT22 reports ambient air temperature and relative humidity only; it does not measure grain temperature or grain moisture.</p>
+                <div className="insight-foot"><Clock3 size={14} /><span>Last sensor update: {latest ? formatKigaliTime(latest.measured_at) : "No reading yet"} · Africa/Kigali</span></div>
+              </article>
+              <article className="panel-card alert-summary">
+                <header className="panel-heading">
+                  <div><span className="eyebrow">System signals</span><h2>Notifications & alerts</h2></div>
+                  <button className="text-link" onClick={() => goTo("Notifications")}>View all <ArrowRight size={15} /></button>
+                </header>
+                {alerts.length ? <div className="alert-preview-list">{alerts.slice(0, 3).map((alert) => <div className="alert-preview" key={alert.title}>
+                  <span className="alert-preview-icon">{alert.icon}</span><div><strong>{alert.title}</strong><p>{alert.message}</p></div>
+                </div>)}</div> : <div className="insight-empty"><ShieldCheck size={18} /><span>No active device or connection alerts.</span></div>}
+              </article>
+            </section>
+            <section className="panel-card recent-readings">
+              <header className="panel-heading">
+                <div><span className="eyebrow">Live feed</span><h2>Recent readings</h2></div>
+                <span className="table-caption">Times shown in Africa/Kigali</span>
+              </header>
+              {chartReadings.length ? <div className="responsive-table"><table>
+                <thead><tr><th>Measured at</th><th>Device</th><th>Air temperature</th><th>Relative humidity</th><th>Sensor</th></tr></thead>
+                <tbody>{chartReadings.slice(-5).reverse().map((reading) => <tr key={reading.id}>
+                  <td>{formatKigaliTime(reading.measured_at)}</td>
+                  <td>{devices.find((item) => item.device_id === reading.device_id)?.device_name ?? reading.device_id}</td>
+                  <td>{reading.air_temperature_c?.toFixed(1) ?? "—"}{reading.air_temperature_c !== null ? " °C" : ""}</td>
+                  <td>{reading.relative_humidity_percent?.toFixed(1) ?? "—"}{reading.relative_humidity_percent !== null ? "%" : ""}</td>
+                  <td><span className={`table-status ${reading.sensor_status?.toLowerCase() ?? "unknown"}`}>{reading.sensor_status ?? "Unknown"}</span></td>
+                </tr>)}</tbody>
+              </table></div> : liveLoading ? <div className="reading-skeletons" role="status" aria-label="Loading recent readings"><span /><span /><span /></div> : <div className="insight-empty"><Activity size={18} /><span>No readings in the selected time range.</span></div>}
+            </section>
+          </>}
         </>}
 
         {isHistoricalPage && <>
-          <section className="page-heading"><div><span className="eyebrow">Africa/Kigali time</span><h1>{page}</h1></div>
+          <PageHeading eyebrow="Africa/Kigali time" title={page} description="Explore measured air conditions by day and hour." actions={
             <label className="period-filter">Period type
               <select value={aggregatePeriod} onChange={(event) => setAggregatePeriod(event.target.value)}>
                 <option value="DAILY">Daily averages</option><option value="HOURLY">Hourly averages</option>
               </select>
             </label>
-          </section>
+          } />
           <Calendar monthKey={monthKey} setMonthKey={setMonthKey} selectedDate={selectedDate} setSelectedDate={(date) => {
     setSelectedDate(date);
     setSelectedHour(null);
@@ -746,11 +1014,12 @@ function AppDashboard({ session }) {
 
         {page === "Devices" && <DevicesPage devices={devices} />}
         {page === "Storage batches" && <BatchesPage batches={batches} />}
-        {page === "Notifications" && <NotificationsPage stale={isStale} latest={latest} realtimeState={realtimeState} staleMinutes={staleMinutes} />}
+        {page === "Notifications" && <NotificationsPage alerts={alerts} />}
         {page === "Settings" && <SettingsPage facility={facility} staleMinutes={staleMinutes} onChange={(minutes) => {
     setStaleMinutes(minutes);
     localStorage.setItem("smartharvest-stale-minutes", String(minutes));
   }} />}
+        {page === "Profile" && <ProfilePage session={session} />}
       </>}
     </main>
   </div>;
@@ -769,7 +1038,7 @@ function Calendar({ monthKey, setMonthKey, selectedDate, setSelectedDate, summar
   };
   return <article className="calendar-card">
     <header className="calendar-header">
-      <div><span className="eyebrow">Persistent daily aggregates</span><h3>{formatKigaliMonth(monthKey + "-01")}</h3></div>
+      <div><span className="eyebrow">Measured aggregates · Africa/Kigali</span><h3>{formatKigaliMonth(monthKey + "-01")}</h3></div>
       <div className="calendar-actions">
         <button aria-label="Previous month" onClick={() => moveMonth(-1)}><ChevronLeft size={17} /></button>
         <button className="today" onClick={() => {
@@ -800,41 +1069,25 @@ function Calendar({ monthKey, setMonthKey, selectedDate, setSelectedDate, summar
   </article>;
 }
 function DevicesPage({ devices }) {
-  return <><section className="page-heading"><div><span className="eyebrow">Hardware</span><h1>Devices</h1></div></section>
+  return <><PageHeading eyebrow="Hardware" title="Devices" description="Monitor registered ESP32 devices and their latest reported status." />
     <div className="table-card">{devices.length ? <table><thead><tr><th>Device</th><th>Type</th><th>Status</th><th>Firmware</th><th>Last seen</th><th>Active</th></tr></thead>
       <tbody>{devices.map((device) => <tr key={device.id}><td><strong>{device.device_name}</strong><small>{device.device_id}</small></td>
         <td>{device.device_type}</td><td><span className={`table-status ${device.device_status.toLowerCase()}`}>{device.device_status}</span></td>
         <td>{device.firmware_version ?? "\u2014"}</td><td>{formatKigaliTime(device.last_seen_at)}</td><td>{device.is_active ? "Active" : "Inactive"}</td></tr>)}</tbody>
-    </table> : <div className="empty-state">No devices registered for this facility.</div>}</div></>;
+    </table> : <div className="empty-state"><Wifi size={22} /><strong>No devices registered</strong><span>Devices assigned to this facility will appear here.</span></div>}</div></>;
 }
 function BatchesPage({ batches }) {
-  return <><section className="page-heading"><div><span className="eyebrow">Inventory</span><h1>Storage batches</h1></div></section>
+  return <><PageHeading eyebrow="Inventory" title="Storage batches" description="Review crop lots recorded for the selected storage facility." />
     <div className="batch-grid">{batches.length ? batches.map((batch) => <article key={batch.id} className="batch-card">
-      <span>{batch.crop_type}</span><h3>{batch.batch_name}</h3><strong>{batch.quantity_kg?.toLocaleString() ?? "\u2014"} <small>kg</small></strong><em>{batch.batch_status}</em>
-    </article>) : <div className="empty-state">No storage batches available for this facility.</div>}</div></>;
+      <span className="batch-crop"><Leaf size={14} />{batch.crop_type}</span><h3>{batch.batch_name}</h3><strong>{batch.quantity_kg?.toLocaleString() ?? "\u2014"} <small>kg</small></strong><em>{batch.batch_status}</em>
+    </article>) : <div className="empty-state"><Package size={22} /><strong>No storage batches yet</strong><span>Recorded batches for this facility will appear here.</span></div>}</div></>;
 }
-function NotificationsPage({ stale, latest, realtimeState, staleMinutes }) {
-  const alerts = [];
-  if (stale) alerts.push({
-    title: latest ? "No recent sensor readings received" : "No sensor readings available yet",
-    message: latest ? `Most recent measurement: ${formatKigaliTime(latest.measured_at)}. Stale after ${staleMinutes} minutes.` : "Waiting for the first device measurement.",
-    icon: <Radio size={20} />
-  });
-  if (latest && latest.sensor_status !== "OK") alerts.push({
-    title: "Sensor status needs attention",
-    message: `Latest sensor status: ${latest.sensor_status}.`,
-    icon: <Thermometer size={20} />
-  });
-  if (realtimeState !== "SUBSCRIBED") alerts.push({
-    title: "Live connection needs attention",
-    message: `Realtime status: ${realtimeState}.`,
-    icon: <Cloud size={20} />
-  });
-  return <><section className="page-heading"><div><span className="eyebrow">Alerts</span><h1>Notifications</h1></div></section>
-    <div className="notification-list">{alerts.length ? alerts.map((alert) => <article key={alert.title}>{alert.icon}<div><strong>{alert.title}</strong><p>{alert.message}</p></div></article>) : <div className="empty-state">No active notifications.</div>}</div></>;
+function NotificationsPage({ alerts }) {
+  return <><PageHeading eyebrow="System signals" title="Notifications" description="Current alerts derived from sensor, device and live connection status." />
+    <div className="notification-list">{alerts.length ? alerts.map((alert) => <article key={alert.title}><span className="notification-icon">{alert.icon}</span><div><strong>{alert.title}</strong><p>{alert.message}</p></div></article>) : <div className="empty-state"><ShieldCheck size={22} /><strong>All clear</strong><span>No active device or connection alerts.</span></div>}</div></>;
 }
 function SettingsPage({ facility, staleMinutes, onChange }) {
-  return <><section className="page-heading"><div><span className="eyebrow">Configuration</span><h1>Facility settings</h1></div></section>
+  return <><PageHeading eyebrow="Configuration" title="Settings" description="Review facility details and tune when sensor readings are marked stale." />
     <section className="settings-card">
       <label>Facility name<input value={facility?.name ?? ""} readOnly /></label>
       <label>Location<input value={facility?.location ?? ""} readOnly /></label>
@@ -844,35 +1097,74 @@ function SettingsPage({ facility, staleMinutes, onChange }) {
       <p>Facility details are read-only here; update permissions remain enforced by Supabase RLS.</p>
     </section></>;
 }
+function ProfilePage({ session }) {
+  const email = session.user.email ?? "Account";
+  const initials = email.slice(0, 2).toUpperCase();
+  return <><PageHeading eyebrow="Account" title="Profile" description="Your signed-in SmartHarvest 360 account." />
+    <section className="profile-card">
+      <div className="profile-avatar">{initials}</div>
+      <div className="profile-details"><span className="eyebrow">Signed-in account</span><h2>{email}</h2><p>Authenticated with Supabase. Facility access is governed by your assigned membership.</p></div>
+      <button className="secondary-button" onClick={() => void supabase?.auth.signOut()}><LogOut size={16} />Sign out</button>
+    </section>
+  </>;
+}
 function App() {
   const [session, setSession] = useState(null);
   const [ready, setReady] = useState(false);
+  const [sessionError, setSessionError] = useState("");
+  const [theme, setTheme] = useState(() => localStorage.getItem("smartharvest-theme") === "dark" ? "dark" : "light");
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+    localStorage.setItem("smartharvest-theme", theme);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#101b15" : "#0b4b35");
+  }, [theme]);
   useEffect(() => {
     if (!supabase) {
       setReady(true);
       return;
     }
     let active = true;
-    supabase.auth.getSession().then(({ data: data2, error }) => {
+    let authEventReceived = false;
+    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      authEventReceived = true;
       if (!active) return;
-      if (error) console.error("Unable to restore the Supabase session:", error.message);
-      setSession(data2.session);
+      setSession(nextSession);
+      setSessionError("");
       setReady(true);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    void supabase.auth.getSession().then(({ data: sessionData, error }) => {
+      if (!active || authEventReceived) return;
+      if (error) {
+        console.error("Unable to restore the Supabase session:", error.message);
+        setSessionError(`Unable to restore your session: ${error.message}`);
+      } else {
+        setSessionError("");
+      }
+      setSession(sessionData.session);
+      setReady(true);
+    }).catch((error) => {
+      if (!active || authEventReceived) return;
+      console.error("Unable to restore the Supabase session:", error);
+      setSessionError(error instanceof Error ? `Unable to restore your session: ${error.message}` : "Unable to restore your session.");
+      setSession(null);
+      setReady(true);
+    });
     return () => {
       active = false;
       data.subscription.unsubscribe();
     };
   }, []);
   if (!ready) return <div className="boot-state"><span />Loading SmartHarvest 360…</div>;
-  if (!supabase) return <main className="login-page"><section className="login-card"><h1>Configuration required</h1>
+  if (!supabase) return <main className="login-page"><section className="login-card"><Brand large /><h1>Configuration required</h1>
     <p>Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the local environment to connect the application.</p></section></main>;
   return <BrowserRouter>
     <Routes>
-      <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <Login />} />
+      <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <Login initialError={sessionError} />} />
+      <Route path="/auth/callback" element={<AuthCallback session={session} ready={ready} error={sessionError} />} />
+      <Route path="/reset-password" element={<Login resetPassword session={session} initialError={sessionError} />} />
       <Route path="/" element={<Navigate to={session ? "/dashboard" : "/login"} replace />} />
-      <Route path="/:page/*" element={session ? <AppDashboard session={session} /> : <Navigate to="/login" replace />} />
+      <Route path="/:page/*" element={session ? <AppDashboard session={session} theme={theme} onToggleTheme={() => setTheme((current) => current === "dark" ? "light" : "dark")} /> : <Navigate to="/login" replace />} />
       <Route path="*" element={<Navigate to={session ? "/dashboard" : "/login"} replace />} />
     </Routes>
   </BrowserRouter>;
