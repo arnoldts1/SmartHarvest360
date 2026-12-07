@@ -79,9 +79,9 @@ button { cursor: pointer; }
 .brand strong { font: 700 14px 'Manrope', sans-serif; }
 .brand small { margin-top: 4px; color: #aee1cd; font-size: 11px; letter-spacing: 2px; }
 .sidebar nav { display: grid; gap: 4px; margin-top: 24px; }
-.sidebar nav button, .signout { height: 43px; border: 0; border-radius: 9px; display: flex; align-items: center; gap: 11px; padding: 0 12px; color: #c5d9d0; background: transparent; text-align: left; font-size: 13px; }
-.sidebar nav button:hover, .sidebar nav button.active { background: rgba(205,235,221,.12); color: #fff; }
-.sidebar nav button.active { box-shadow: inset 3px 0 #79cda9; }
+.sidebar nav a, .signout { height: 43px; border: 0; border-radius: 9px; display: flex; align-items: center; gap: 11px; padding: 0 12px; color: #c5d9d0; background: transparent; text-align: left; text-decoration: none; font-size: 13px; }
+.sidebar nav a:hover, .sidebar nav a.active { background: rgba(205,235,221,.12); color: #fff; }
+.sidebar nav a.active { box-shadow: inset 3px 0 #79cda9; }
 .signout { margin-top: auto; width: 100%; }
 .close-menu, .mobile-menu { display: none; }
 .main { min-width: 0; overflow: hidden; }
@@ -235,10 +235,12 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .brand small { color: #a4d5bd; font-size: 8px; letter-spacing: 1.05px; white-space: nowrap; }
 .sidebar-caption { margin: 30px 12px 10px; color: #8daf9d; font-size: 9px; font-weight: 700; letter-spacing: 1.35px; }
 .sidebar nav { gap: 5px; margin-top: 0; }
-.sidebar nav button, .signout { min-height: 44px; height: auto; gap: 12px; border-radius: 10px; padding: 0 13px; color: #c1d5ca; font-size: 12px; transition: background .16s ease, color .16s ease, transform .16s ease; }
-.sidebar nav button svg, .signout svg { flex: 0 0 auto; opacity: .9; }
-.sidebar nav button:hover { transform: translateX(2px); background: rgba(215, 238, 225, .09); color: #fff; }
-.sidebar nav button.active { background: rgba(142, 214, 178, .15); box-shadow: inset 3px 0 #83d2aa; color: #fff; }
+.sidebar nav a, .signout { min-height: 44px; height: auto; gap: 12px; border-radius: 10px; padding: 0 13px; color: #c1d5ca; font-size: 12px; text-decoration: none; transition: background .16s ease, color .16s ease, transform .16s ease; }
+.sidebar nav a svg, .signout svg { flex: 0 0 auto; opacity: .9; }
+.sidebar nav a:hover { transform: translateX(2px); background: rgba(215, 238, 225, .09); color: #fff; }
+.sidebar nav a.active { background: rgba(142, 214, 178, .15); box-shadow: inset 3px 0 #83d2aa; color: #fff; }
+.sidebar nav a:focus-visible { outline: 2px solid #83d2aa; outline-offset: -2px; }
+.nav-count { margin-left: auto; min-width: 20px; height: 19px; display: inline-grid; place-items: center; border-radius: 999px; padding: 0 6px; background: #2f8a66; color: #fff; font-size: 10px; font-style: normal; font-weight: 700; }
 .sidebar-footer-note { display: flex; align-items: center; gap: 8px; margin: auto 8px 11px; color: #9eb9aa; font-size: 10px; }
 .sidebar-footer-leaf { display: grid; place-items: center; color: #8ed6ad; }
 .signout { width: 100%; margin-top: 0; border-top: 1px solid rgba(226, 242, 233, .12); border-radius: 0; padding-top: 12px; color: #d3e2d9; }

@@ -216,6 +216,17 @@ alter table public.storage_readings add column if not exists ingestion_id uuid;
 alter table public.storage_readings add column if not exists batch_id uuid;
 alter table public.storage_readings add column if not exists facility_id uuid;
 
+alter table public.devices add column if not exists batch_id uuid;
+alter table public.devices add column if not exists device_status text default 'OFFLINE';
+alter table public.devices add column if not exists last_seen_at timestamptz;
+alter table public.devices add column if not exists created_at timestamptz not null default now();
+alter table public.devices add column if not exists updated_at timestamptz not null default now();
+alter table public.storage_batches add column if not exists updated_at timestamptz not null default now();
+alter table public.monitoring_thresholds add column if not exists updated_at timestamptz not null default now();
+alter table public.user_profiles add column if not exists created_at timestamptz not null default now();
+alter table public.user_profiles add column if not exists updated_at timestamptz not null default now();
+alter table public.notification_settings add column if not exists updated_at timestamptz not null default now();
+
 alter table public.notifications add column if not exists user_id uuid;
 alter table public.notifications add column if not exists device_id text;
 alter table public.notifications add column if not exists batch_id uuid;
@@ -718,10 +729,12 @@ create policy "Owners and admins can update facilities"
   with check (public.has_facility_role(id, array['admin']));
 
 -- Facility memberships -------------------------------------------------
+drop policy if exists "Members can view facility membership" on public.facility_members;
 create policy "Members can view facility membership"
   on public.facility_members for select to authenticated
   using (user_id = (select auth.uid()) or public.is_current_user_facility_member(facility_id));
 
+drop policy if exists "Admins can add facility members" on public.facility_members;
 create policy "Admins can add facility members"
   on public.facility_members for insert to authenticated
   with check (public.has_facility_role(facility_id, array['admin']));
@@ -745,6 +758,7 @@ create policy "Owners and admins can update facilities"
 
 -- Devices ------------------------------------------------------------
 drop policy if exists "Members can view facility devices" on public.devices;
+drop policy if exists "Members can view devices" on public.devices;
 create policy "Members can view devices"
   on public.devices for select to authenticated
   using (public.is_current_user_facility_member(facility_id));
@@ -832,6 +846,7 @@ create policy "Members can update their notifications"
   );
 
 drop policy if exists "Managers can delete facility notifications" on public.notifications;
+drop policy if exists "Members and managers can delete notifications" on public.notifications;
 create policy "Members and managers can delete notifications"
   on public.notifications for delete to authenticated
   using (
@@ -840,6 +855,7 @@ create policy "Members and managers can delete notifications"
   );
 
 drop policy if exists "Managers can insert notifications" on public.notifications;
+drop policy if exists "Managers can create notifications" on public.notifications;
 create policy "Managers can create notifications"
   on public.notifications for insert to authenticated
   with check (public.has_facility_role(facility_id, array['admin','manager']));
@@ -858,6 +874,7 @@ create policy "Admins can write notification settings"
 
 -- Activity log -------------------------------------------------------
 drop policy if exists "Members can view facility activity" on public.activity_log;
+drop policy if exists "Members can view activity log" on public.activity_log;
 create policy "Members can view activity log"
   on public.activity_log for select to authenticated
   using (public.is_current_user_facility_member(facility_id));
@@ -949,30 +966,7 @@ begin
     $view$;
   else
     execute $view$
-      create or replace view public.facility_daily_conditions as
-      select
-        a.facility_id,
-        (a.period_start at time zone 'Africa/Kigali')::date as reading_date,
-        sum(a.reading_count) as reading_count,
-        sum(a.air_temperature_sum) / nullif(sum(a.air_temperature_count), 0) as avg_air_temperature_c,
-        min(a.min_air_temperature_c) as min_air_temperature_c,
-        max(a.max_air_temperature_c) as max_air_temperature_c,
-        sum(a.relative_humidity_sum) / nullif(sum(a.relative_humidity_count), 0) as avg_relative_humidity_percent,
-        min(a.min_relative_humidity_percent) as min_relative_humidity_percent,
-        max(a.max_relative_humidity_percent) as max_relative_humidity_percent
-      from public.storage_averages a
-      where a.period_type = 'DAILY'
-      group by 1, 2
-    $view$;
-  end if;
-end $$;
-
-do $$
-begin
-  if current_setting('server_version_num')::int >= 150000 then
-    execute $view$
-      create or replace view public.device_latest_reading
-      with (security_invoker = true) as
+      create or replace view public.device_latest_reading as
       select distinct on (r.device_id)
         r.device_id,
         r.facility_id,
@@ -987,38 +981,6 @@ begin
         r.measured_at
       from public.storage_readings r
       order by r.device_id, r.measured_at desc
-    $view$;
-  else
-    execute $view$
-      create or replace view public.facility_daily_conditions as
-      select
-        a.facility_id,
-        (a.period_start at time zone 'Africa/Kigali')::date as reading_date,
-        sum(a.reading_count) as reading_count,
-        sum(a.air_temperature_sum) / nullif(sum(a.air_temperature_count), 0) as avg_air_temperature_c,
-        min(a.min_air_temperature_c) as min_air_temperature_c,
-        max(a.max_air_temperature_c) as max_air_temperature_c,
-        sum(a.relative_humidity_sum) / nullif(sum(a.relative_humidity_count), 0) as avg_relative_humidity_percent,
-        min(a.min_relative_humidity_percent) as min_relative_humidity_percent,
-        max(a.max_relative_humidity_percent) as max_relative_humidity_percent
-      from public.storage_averages a
-      group by a.facility_id, (a.period_start at time zone 'Africa/Kigali')::date
-    $view$;
-  else
-    execute $view$
-      create or replace view public.facility_daily_conditions as
-      select
-        a.facility_id,
-        (a.period_start at time zone 'Africa/Kigali')::date as reading_date,
-        sum(a.reading_count) as reading_count,
-        sum(a.air_temperature_sum) / nullif(sum(a.air_temperature_count), 0) as avg_air_temperature_c,
-        min(a.min_air_temperature_c) as min_air_temperature_c,
-        max(a.max_air_temperature_c) as max_air_temperature_c,
-        sum(a.relative_humidity_sum) / nullif(sum(a.relative_humidity_count), 0) as avg_relative_humidity_percent,
-        min(a.min_relative_humidity_percent) as min_relative_humidity_percent,
-        max(a.max_relative_humidity_percent) as max_relative_humidity_percent
-      from public.storage_averages a
-      group by a.facility_id, (a.period_start at time zone 'Africa/Kigali')::date
     $view$;
   end if;
 end $$;
