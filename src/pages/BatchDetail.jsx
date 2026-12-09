@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Droplets, Package, ShieldCheck, Thermometer, Wifi } from "lucide-react";
+import { Droplets, Package, ShieldCheck, Sparkles, Thermometer, Wifi } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { useReadings } from "../hooks/useReadings.js";
 import { EmptyState, ErrorNotice, Field, LoadingBlock, MetricCard, PageHeading } from "../components/ui.jsx";
@@ -119,7 +119,17 @@ export default function BatchDetail() {
         eyebrow="Storage batch"
         title={batch.batch_name}
         description={`${batch.crop_type ?? "Crop"}${batch.batch_code ? ` · ${batch.batch_code}` : ""}`}
-        actions={<Link className="secondary-button" to="/batches">Back to batches</Link>}
+        actions={
+          <div className="heading-actions">
+            <Link
+              className="secondary-button"
+              to={`/assistant?batchId=${batch.id}&prompt=${encodeURIComponent(`Analyse storage conditions, risks, and next actions for batch ${batch.batch_name}.`)}`}
+            >
+              <Sparkles size={15} />Ask SmartHarvest AI
+            </Link>
+            <Link className="secondary-button" to="/batches">Back to batches</Link>
+          </div>
+        }
       />
 
       {error && <ErrorNotice message={error} title="Could not load batch readings" />}

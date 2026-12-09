@@ -14,6 +14,7 @@ import {
   Plus,
   Radio,
   Settings,
+  Sparkles,
   Sun,
   UserRound,
   Wifi,
@@ -26,6 +27,7 @@ import { supabase } from "../services/supabase.js";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/assistant", label: "SmartHarvest AI", icon: Sparkles },
   { to: "/monitoring", label: "Live monitoring", icon: Radio },
   { to: "/calendar", label: "Historical calendar", icon: CalendarDays },
   { to: "/analytics", label: "Historical analytics", icon: History },
@@ -119,6 +121,10 @@ export default function Layout() {
           </div>
 
         <div className="top-actions">
+          <button type="button" className="ai-topbar-button" onClick={() => navigate("/assistant")} aria-label="Open SmartHarvest AI">
+            <Sparkles size={15} />
+            <span>Ask AI</span>
+          </button>
           <button className="theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`} title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}>
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
           </button>

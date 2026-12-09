@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Activity, Droplets, Thermometer, Wifi } from "lucide-react";
+import { Activity, Droplets, Sparkles, Thermometer, Wifi } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { useReadings } from "../hooks/useReadings.js";
 import { ConditionBadge, EmptyState, ErrorNotice, MetricCard, PageHeading } from "../components/ui.jsx";
@@ -46,7 +46,17 @@ export default function DeviceDetail() {
         eyebrow="Device detail"
         title={device.device_name}
         description={`${device.device_id} · ${device.device_type ?? "ESP32 sensor"}`}
-        actions={<Link className="secondary-button" to="/devices">Back to devices</Link>}
+        actions={
+          <div className="heading-actions">
+            <Link
+              className="secondary-button"
+              to={`/assistant?range=7d${device.batch_id ? `&batchId=${device.batch_id}` : ""}&prompt=${encodeURIComponent(`Check connectivity, missing readings, and sensor trends for device ${device.device_name} (${device.device_id}) over the last 7 days.`)}`}
+            >
+              <Sparkles size={15} />Ask AI about device
+            </Link>
+            <Link className="secondary-button" to="/devices">Back to devices</Link>
+          </div>
+        }
       />
 
       {error && <ErrorNotice message={error} onRetry={reload} title="Could not load device readings" />}

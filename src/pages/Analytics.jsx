@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { BarChart3, Download, Printer } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { BarChart3, Download, Printer, Sparkles } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { EmptyState, ErrorNotice, LoadingBlock } from "../components/ui.jsx";
 import { MetricTrendChart } from "../components/charts.jsx";
@@ -169,6 +169,12 @@ export default function Analytics() {
           <p>Compare recorded conditions across devices, batches and periods.</p>
         </div>
         <div className="heading-actions">
+          <Link
+            className="secondary-button"
+            to={`/assistant?range=30d${batchId ? `&batchId=${batchId}` : ""}&prompt=${encodeURIComponent(`Analyse my storage conditions between ${from} and ${to} and advise on trends and risks.`)}`}
+          >
+            <Sparkles size={14} />Ask AI about trends
+          </Link>
           <button type="button" className="secondary-button" onClick={downloadCsv} disabled={!buckets.length}><Download size={14} />Download CSV</button>
           <button type="button" className="secondary-button" onClick={() => window.print()}><Printer size={15} />Print</button>
         </div>

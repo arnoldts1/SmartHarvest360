@@ -15,6 +15,7 @@ import BatchDetail from "./pages/BatchDetail.jsx";
 import Notifications from "./pages/Notifications.jsx";
 import Settings from "./pages/Settings.jsx";
 import Profile from "./pages/Profile.jsx";
+import Assistant from "./pages/Assistant.jsx";
 import { supabase } from "./services/supabase.js";
 import "./styles.css";
 
@@ -101,6 +102,7 @@ export default function App() {
         <Route path="/" element={<Navigate to={session ? "/dashboard" : "/login"} replace />} />
         <Route element={session ? <AppShell session={session} /> : <Navigate to="/login" replace />}>
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="assistant" element={<Assistant />} />
           <Route path="monitoring" element={<Monitoring />} />
           <Route path="calendar" element={<Calendar />} />
           <Route path="history" element={<Navigate to="/calendar" replace />} />

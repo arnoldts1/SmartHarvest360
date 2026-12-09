@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, Bell, CircleGauge, Droplets, Leaf, Package, Plus, Radio, ShieldCheck, Thermometer, Wifi } from "lucide-react";
+import { Activity, ArrowRight, Bell, CircleGauge, Droplets, Leaf, Package, Plus, Radio, ShieldCheck, Sparkles, Thermometer, Wifi } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { useReadings } from "../hooks/useReadings.js";
 import { ConditionBadge, EmptyState, ErrorNotice, LoadingBlock, MetricCard, PageHeading } from "../components/ui.jsx";
@@ -66,6 +66,7 @@ export default function Dashboard() {
 
   const todaySummary = useMemo(() => summarizeAverages(todayRows), [todayRows]);
   const activeBatches = batches.filter((batch) => String(batch.batch_status ?? "").toUpperCase() !== "ARCHIVED");
+  const activeStockKg = activeBatches.reduce((sum, batch) => sum + (Number(batch.quantity_kg) || 0), 0);
   const onlineDevices = devices.filter((device) => String(device.device_status ?? "").toUpperCase() === "ONLINE");
   const cropType = batches.find((batch) => batch.id === latest?.batch_id)?.crop_type ?? batches[0]?.crop_type ?? "Maize";
   const condition = evaluateReading(latest, thresholds, cropType);
@@ -95,6 +96,7 @@ export default function Dashboard() {
         description={facility ? `${facility.location ?? "No location recorded"} · readings in Africa/Kigali time` : "Select or create a facility to begin monitoring."}
         actions={
           <div className="heading-actions">
+            <Link className="secondary-button" to="/assistant"><Sparkles size={15} />Ask SmartHarvest AI</Link>
             <Link className="secondary-button" to="/monitoring"><Radio size={15} />Live monitoring</Link>
             <Link className="primary-button compact" to="/devices?new=1"><Plus size={15} />Add device</Link>
           </div>
@@ -115,7 +117,44 @@ export default function Dashboard() {
           icon={<Leaf size={26} />}
           title="No facility available yet"
           description="Create a facility from the facility selector in the header to start monitoring storage conditions."
+          action={<Link className="primary-button compact" to="/assistant"><Sparkles size={15} />Ask SmartHarvest AI for farming advice</Link>}
         />
+      )}
+
+      {!loading && (
+        <section className="panel ai-dashboard-card" aria-label="SmartHarvest AI assistant">
+          <div className="ai-dashboard-head">
+            <div className="ai-dashboard-title">
+              <span className="ai-dashboard-icon"><Sparkles size={18} /></span>
+              <div>
+                <span className="eyebrow">Agricultural intelligence</span>
+                <h2>SmartHarvest AI</h2>
+                <p>
+                  {facility
+                    ? `${activeStockKg.toLocaleString()} kg active stock across ${activeBatches.length} batch(es) · ${onlineDevices.length}/${devices.length} device(s) online`
+                    : "Ask general maize production, drying, and post-harvest storage questions anytime."}
+                </p>
+              </div>
+            </div>
+            <Link className="primary-button compact" to="/assistant">
+              <Sparkles size={15} />Open assistant
+            </Link>
+          </div>
+          <div className="ai-prompt-chips">
+            <Link className="ai-prompt-chip" to="/assistant?ask=1&prompt=Analyse%20my%20current%20stock.%20How%20much%20maize%20do%20I%20currently%20have%20in%20storage%20and%20which%20batch%20needs%20the%20most%20attention%3F">
+              Analyse my current stock
+            </Link>
+            <Link className="ai-prompt-chip" to="/assistant?ask=1&range=7d&prompt=Analyse%20my%20last%207%20days%20of%20sensor%20readings%20and%20explain%20whether%20storage%20conditions%20are%20becoming%20more%20favourable%20or%20less%20favourable.">
+              Analyse last 7 days
+            </Link>
+            <Link className="ai-prompt-chip" to="/assistant?ask=1&prompt=Which%20batch%20should%20I%20inspect%20first%20and%20which%20batches%20have%20incomplete%20monitoring%20data%3F">
+              Which batch needs attention?
+            </Link>
+            <Link className="ai-prompt-chip" to="/assistant?ask=1&prompt=Should%20I%20review%20my%20maize%20selling%20price%20based%20on%20my%20stock%20duration%20and%20storage%20conditions%3F">
+              Review selling price
+            </Link>
+          </div>
+        </section>
       )}
 
       {loading && <LoadingBlock label="Loading facility data…" rows={4} />}
@@ -240,6 +279,7 @@ export default function Dashboard() {
                 <div><span className="eyebrow">Shortcuts</span><h2>Quick actions</h2></div>
               </header>
               <div className="quick-actions">
+                <Link to="/assistant"><Sparkles size={16} />Ask SmartHarvest AI</Link>
                 <Link to="/devices?new=1"><Wifi size={16} />Add device</Link>
                 <Link to="/batches?new=1"><Package size={16} />Create storage batch</Link>
                 <Link to="/monitoring"><Radio size={16} />View live monitoring</Link>

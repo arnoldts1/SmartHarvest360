@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Activity, Radio, Thermometer, Wifi } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Activity, Radio, Sparkles, Thermometer, Wifi } from "lucide-react";
 import { useWorkspace } from "../context/WorkspaceContext.jsx";
 import { useReadings } from "../hooks/useReadings.js";
 import { ConditionBadge, EmptyState, ErrorNotice, LoadingBlock } from "../components/ui.jsx";
@@ -69,12 +70,20 @@ export default function Monitoring() {
           <h1>Live monitoring</h1>
           <p>Real-time environmental conditions reported by your connected devices.</p>
         </div>
-        <label className="range-select">
-          <span>Period</span>
-          <select value={range} onChange={(event) => setRange(event.target.value)}>
-            {Object.keys(RANGES).map((label) => <option key={label}>{label}</option>)}
-          </select>
-        </label>
+        <div className="heading-actions">
+          <Link
+            className="secondary-button"
+            to={`/assistant?range=${range === "1 hour" ? "1h" : range === "7 days" ? "7d" : "24h"}${batchId ? `&batchId=${batchId}` : ""}&prompt=${encodeURIComponent(`Analyse live sensor readings for ${range} and highlight any anomalies or missing data.`)}`}
+          >
+            <Sparkles size={15} />Analyse with AI
+          </Link>
+          <label className="range-select">
+            <span>Period</span>
+            <select value={range} onChange={(event) => setRange(event.target.value)}>
+              {Object.keys(RANGES).map((label) => <option key={label}>{label}</option>)}
+            </select>
+          </label>
+        </div>
       </section>
 
       <section className="filter-bar" aria-label="Monitoring filters">
